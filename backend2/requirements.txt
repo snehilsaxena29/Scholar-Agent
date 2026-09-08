@@ -1,0 +1,31 @@
+# --- Core API ---
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.1
+pydantic>=2.7.4
+pydantic-settings>=2.3.0
+python-dotenv>=1.0.0
+sse-starlette>=2.1.0
+
+# --- Agent orchestration ---
+langgraph>=0.2.28
+langchain-core>=0.3.0
+langchain-text-splitters>=0.3.0
+langchain-community>=0.3.0
+langchain-groq>=0.2.0
+langchain-huggingface>=0.1.0
+langchain-chroma>=0.1.4
+
+# --- Retrieval / ingestion ---
+arxiv>=4.0.0  # v4 dropped Result.download_pdf() — fetch.py downloads pdf_url manually
+pymupdf4llm>=0.0.17
+sentence-transformers>=3.0.1
+
+# --- Vector store (pgvector for prod, Chroma for zero-config local dev) ---
+langchain-postgres>=0.0.9
+psycopg[binary]>=3.1.19
+pgvector>=0.3.2
+chromadb>=0.5.3
+
+# --- Auth / persistence (Supabase Postgres) ---
+supabase>=2.6.0
+sqlalchemy>=2.0.30

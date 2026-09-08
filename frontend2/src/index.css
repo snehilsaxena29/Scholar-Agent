@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-slate-50 text-slate-900;
+}
+
+/* ---------------------------------------------------------------------------
+   Print / "Download PDF"
+   The exported document should read as a literature review, not a screenshot of
+   a web app: app chrome, the agent trace and the interactive panels are dropped,
+   leaving the title block, the review itself and the source list.
+   --------------------------------------------------------------------------- */
+@media print {
+  @page {
+    margin: 20mm 18mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    font-size: 11pt;
+  }
+
+  /* Interactive scaffolding has no meaning on paper. */
+  nav,
+  form,
+  details,
+  [data-print-hide],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Sentence-level evidence spans are a screen affordance; keep the prose, drop
+     the underlines and the expanded source panels so the text reads cleanly. */
+  article span[role="button"] {
+    text-decoration: none !important;
+    background: transparent !important;
+  }
+  article span[role="button"] + span.block {
+    display: none !important;
+  }
+
+  /* Containers shouldn't look like cards in a printed document. */
+  article,
+  .rounded-lg {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  main,
+  .mx-auto {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Keep headings attached to the text that follows them. */
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p,
+  li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Source URLs are unreachable on paper unless spelled out. */
+  .print-sources a::after {
+    content: " (" attr(href) ")";
+    font-size: 9pt;
+    color: #444;
+    word-break: break-all;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}
+
+/* Shown only in the exported document. */
+.print-only {
+  display: none;
+}
+@media print {
+  .print-only {
+    display: block;
+  }
+}
