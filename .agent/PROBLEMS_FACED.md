@@ -484,3 +484,74 @@ dependency on ESLint ≤8, while the project uses ESLint 9. Resolved by moving t
 `eslint-plugin-react-hooks@^5.1.0`, which supports ESLint 9. Recorded only because
 `--force` / `--legacy-peer-deps` is the tempting shortcut here and would have left a
 genuinely broken lint setup in place.
+
+---
+
+## 12. Gemini's thinking tokens silently truncated every literature review
+
+After moving the default provider to Gemini, runs completed green — `verified: true`, no
+errors — but the "review" was 521 characters and the evidence linker found 2 sentences to
+link. Nothing in the logs said anything was wrong.
+
+Gemini 3.x is a reasoning model, and its internal thinking is billed against the same
+`max_output_tokens` budget as the visible answer. Dumping the raw response on a real
+Synthesizer prompt made it obvious:
+
+| | value |
+|---|---|
+| input | 16,304 chars / 3,990 tokens |
+| `output_tokens` | 2,496 |
+| of which reasoning | **2,401** |
+| `finish_reason` | **MAX_TOKENS** |
+
+95 tokens of actual prose. The draft stopped mid-sentence.
+
+The trap is that a short prompt hides it — a 9-token question spent 642 reasoning tokens
+and still finished with `STOP`, so the factory looked fine in isolation. Only a
+realistically-sized prompt reproduced it.
+
+**Fix.** Raise the budget *and* cap the thinking, measured on the real prompt:
+
+| config | time | draft | finish |
+|---|---|---|---|
+| `max=2500` (was) | 9.8s | 572 c | MAX_TOKENS |
+| `max=8000` | 22.2s | 10,693 c | STOP |
+| **`max=8000` + `thinking_budget=1024`** | **13.3s** | **10,898 c** | **STOP** |
+| `max=8000` + `thinking_budget=0` | 9.5s | 10,262 c | STOP |
+
+Capping thinking was both *more* output and 40% faster than leaving it unbounded.
+`gemini-3.5-flash-lite` rejects `thinking_budget=0` outright (400 INVALID_ARGUMENT), so
+the fast tier keeps a small non-zero allowance (512).
+
+End to end: draft 521 → **6,785 chars**, evidence 2/2 → **24/24 sentences**, run 137s →
+**95.6s**.
+
+**Lesson.** "Completed without error" is not "worked". The run was green the whole time;
+only the *size* of the output gave it away.
+
+---
+
+## 13. Hugging Face Spaces stopped being free mid-project
+
+The backend was containerised and documented for Hugging Face Spaces (Docker SDK). Around
+8 July 2026 HF moved both the Docker and Gradio SDKs behind a PRO subscription, leaving
+only Static Spaces on the free tier — with no announcement, and with the public pricing
+page still advertising free CPU Basic.
+
+The obvious substitute was a 512 MB free tier (Render, Koyeb). Measuring first showed that
+would not have worked either: the backend peaks at **687.7 MB** — 497 MB of it torch,
+imported before any model is loaded.
+
+A detail worth keeping: torch is pulled in by `langchain-text-splitters`, whose
+`__init__.py` eagerly imports `SentenceTransformersTokenTextSplitter` — a splitter this
+project never uses. That import is a `try/except ImportError`, so *not installing*
+`sentence-transformers` removes ~370 MB cleanly, with no code change. Without torch the
+app measures ~170 MB and would fit a 512 MB box, at the cost of moving embeddings to an
+API.
+
+**Resolved** by deploying to Google Cloud Run with `--memory 2Gi`, which keeps the local
+`bge-small` embeddings the project report specifies. See `DEPLOYMENT.md`.
+
+**Lesson.** A free tier is a dependency like any other, and it can be withdrawn without
+warning. Worth knowing which constraint actually binds (here: RAM, not price) before
+shopping for a replacement.

@@ -1,6 +1,7 @@
 """App-data tables in the *same* Postgres instance as Supabase Auth and pgvector —
-one database to provision instead of three. Run `python -m app.db.models` once
-against DATABASE_URL to create the table (or wire up Alembic later if the schema grows)."""
+one database to provision instead of three. The app creates missing tables at startup
+(warm_up in app/main.py); `python -m app.db.models` does the same by hand. create_all
+never alters an existing table, so wire up Alembic if the schema ever changes."""
 
 from __future__ import annotations
 

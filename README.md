@@ -1,4 +1,6 @@
-# Scholar-Agent-# Scholar-Agent - Complete Project Documentation
+# Scholar-Agent - Complete Project Documentation
+
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/snehilsaxena29/scholar-agent?utm_source=readme&utm_medium=badge)
 
 A reference for explaining this project in an interview. Written for someone comfortable
 with backend and frontend engineering but new to generative AI, so every AI concept is
@@ -258,6 +260,8 @@ START → Librarian → Skeptic → Synthesizer → Supervisor ─┬─ verifie
 ---
 
 ## 3. System architecture
+
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/snehilsaxena29/scholar-agent?utm_source=readme&utm_medium=badge)
 
 ### 3.1 Three layers
 

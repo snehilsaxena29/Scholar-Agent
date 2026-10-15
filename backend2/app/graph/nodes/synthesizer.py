@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.graph.llm import get_llm
+from app.graph.llm import get_llm, message_text
 from app.graph.state import ResearchState
 
 SYSTEM_PROMPT = """You are "The Synthesizer", the lead author of an academic literature review.
@@ -43,7 +43,7 @@ def synthesizer_node(state: ResearchState) -> dict:
     )
 
     return {
-        "draft": response.content,
+        "draft": message_text(response),
         "iteration": state.get("iteration", 0) + 1,
         "logs": [f"Synthesizer: drafted review (iteration {state.get('iteration', 0) + 1})"],
     }

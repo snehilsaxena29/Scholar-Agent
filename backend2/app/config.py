@@ -7,15 +7,42 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # LLM
-    groq_api_key: str = ""
-    # The Synthesizer writes the user-facing prose and keeps the large model.
-    groq_model: str = "llama-3.3-70b-versatile"
+    # LLM. One provider is active at a time and every node resolves its model through
+    # get_llm() in app/graph/llm.py, so switching providers is a config change rather
+    # than a code change. "google" (Gemini) or "groq".
+    llm_provider: str = "google"
+
+    # Google Gemini — the default. Groq's free tier meters 8,000 tokens/minute per model
+    # and one research cycle needs roughly 14,000, which is why it is no longer the
+    # default. See .agent/PROBLEMS_FACED.md.
+    google_api_key: str = ""
+    # The Synthesizer writes the user-facing prose and keeps the larger model.
+    google_model: str = "gemini-3.5-flash"
     # The Skeptic extracts stated limitations and the Supervisor checks claims against
     # supplied text — extraction and comparison, not generation. A smaller model handles
-    # both, and Groq meters quota per model, so this also moves two of the three calls
-    # per iteration off the 70B daily budget. See .agent/PROBLEMS_FACED.md problem 4.
-    groq_model_fast: str = "llama-3.1-8b-instant"
+    # both. See .agent/AGENTS.md for which agent uses which.
+    google_model_fast: str = "gemini-3.5-flash-lite"
+
+    # Groq — kept working behind LLM_PROVIDER=groq. The llama-3.x models this project
+    # started on were retired by Groq; these are the current equivalents.
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_model_fast: str = "openai/gpt-oss-20b"
+
+    # Cap on generated tokens per call. Gemini 3.x is a reasoning model and its internal
+    # thinking is billed against this same budget, so the cap has to cover thinking AND
+    # the visible answer. Measured on a real 16k-char Synthesizer prompt: at 2500 the
+    # model spent 2401 tokens thinking, left ~95 for prose, and returned a review
+    # truncated mid-sentence with finish_reason=MAX_TOKENS.
+    max_output_tokens: int = 8000
+    max_output_tokens_fast: int = 2000
+
+    # Ceiling on those thinking tokens, which keeps the rest of the budget available for
+    # the actual answer. On the same prompt: unbounded = 22.2s, 1024 = 13.3s for a
+    # slightly longer review. gemini-3.5-flash-lite rejects a budget of 0 outright
+    # (400 INVALID_ARGUMENT), so the fast tier keeps a small non-zero allowance.
+    thinking_budget: int = 1024
+    thinking_budget_fast: int = 512
 
     # Data sources
     semantic_scholar_api_key: str = ""

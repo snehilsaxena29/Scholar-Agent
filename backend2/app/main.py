@@ -86,12 +86,19 @@ async def warm_up() -> None:
         try:
             from sqlalchemy import text
 
-            from app.db.models import get_engine
+            from app.db.models import Base, get_engine
 
             engine = get_engine(settings.database_url_psycopg)
-            await anyio.to_thread.run_sync(
-                lambda: engine.connect().execute(text("select 1")).close()
-            )
+
+            def prepare_database() -> None:
+                # Idempotent: creates research_sessions only if it is missing. Cloud Run
+                # has no shell for a one-off `python -m app.db.models`, and against a fresh
+                # Supabase project the first save otherwise returned 500.
+                Base.metadata.create_all(engine)
+                with engine.connect() as conn:
+                    conn.execute(text("select 1"))
+
+            await anyio.to_thread.run_sync(prepare_database)
         except Exception as exc:  # never block startup on a warm-up failure
             print(f"[startup] database warm-up skipped: {exc}")
 

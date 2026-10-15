@@ -388,3 +388,125 @@ A second Groq API key from a *different account* was offered to work around the 
 cap. Not adopted - multi-account quota circumvention breaches Groq's terms and is a poor
 foundation for a system intended to be deployed and demoed publicly. It also proved
 unnecessary: the model routing above unblocked same-day testing on the original key.
+
+
+## Provider switch rebuilt, and the deploy target moved to Cloud Run
+
+The Gemini migration was not present in the repository — not on disk, and
+`git log --all -S "langchain_google_genai"` returned nothing. `.env` still carried
+`LLM_PROVIDER`, `GOOGLE_API_KEY`, `GOOGLE_MODEL` and `langchain-google-genai` was present
+in the virtualenv, but `config.py` declared no matching fields, so pydantic's
+`extra="ignore"` dropped all four silently and the app ran on Groq. Rebuilt from the
+`.env` contract that was still there.
+
+Judgment calls made while rebuilding, none of which are covered by SPEC/AGENTS:
+
+- **`get_llm(temperature, model=...)` → `get_llm(temperature, fast=...)`.** The old
+  signature took a Groq-specific model name, so every call site had to know which
+  provider was active. `fast=True` names the *role* (small extraction/comparison model)
+  and lets the factory resolve it per provider. This is the signature CLAUDE.md already
+  documented.
+- **`message_text(response)` instead of `response.content`.** Groq returns a string,
+  Gemini a list of content blocks. Without normalising, a provider switch turns a draft
+  into a stringified list. All seven call sites go through it now.
+- **Groq defaults moved from `llama-3.3-70b-versatile` / `llama-3.1-8b-instant` to
+  `openai/gpt-oss-120b` / `-20b`.** The llama models were retired; the old defaults could
+  only 404. `.env` already pointed at gpt-oss, so this just makes the checked-in default
+  match reality.
+- **New `thinking_budget` / `thinking_budget_fast` settings.** Not a retuning of the
+  report's retrieval defaults (top-K, chunk size, temperature are untouched) — these
+  exist because Gemini bills reasoning against `max_output_tokens`. See
+  `PROBLEMS_FACED.md` problem 12 for the measurements.
+- **Supervisor now reports an empty response instead of failing quietly.** Previously an
+  empty response fell through to `verified: False` with zero notes, which is
+  indistinguishable from a genuine rejection and burns a retry. It now says the draft was
+  not actually checked.
+
+**Known deviation, not fixed.** `gemini-3.5-flash-lite` warns
+`uses fixed sampling defaults; temperature will be ignored`. The report specifies
+temperature 0.2 for the Supervisor. The Skeptic and Supervisor do extraction and
+comparison rather than generation, so fixed sampling is defensible — but it is a
+deviation from the spec'd design and is recorded here rather than papered over. Switching
+the fast tier to `gemini-3.5-flash` would restore temperature control at higher cost and
+latency.
+
+**Deploy target.** Hugging Face Spaces (Docker) went paid; the Dockerfile now targets
+Google Cloud Run (`$PORT`, in-memory filesystem, `VECTOR_BACKEND=pgvector` mandatory).
+Local `bge-small` embeddings are kept — Cloud Run allows 2 GiB, so the report's stated
+embedding model survives the move. `DEPLOYMENT.md` rewritten accordingly.
+
+Verified end to end on Gemini: 6 papers → 15 chunks → 9 critique notes → 6,785-char
+review → `verified: true` → 24/24 sentences evidence-linked, 95.6s. Container contract
+checked locally on `$PORT=8080`: `/health` 200, `/docs` 200, `/api/history` 401 without a
+token, CORS refuses an unlisted origin. The image itself is unbuilt — Docker is not
+installed on this machine.
+
+
+## Auth failures now say what actually went wrong
+
+Two infrastructure failures were being reported as something else entirely.
+
+**A missing config surfaced as 500.** With `SUPABASE_URL` / `SUPABASE_ANON_KEY` unset,
+`get_supabase()` raised a bare `RuntimeError`, which FastAPI turned into
+`500 Internal Server Error` with the real cause buried in the server log. It is now a
+503 naming the two variables. Safe as an `HTTPException` because `get_supabase()` has
+exactly one caller, `current_user`, which is always inside a request.
+
+**An unreachable Supabase surfaced as 401 "Invalid token".** `current_user` caught
+bare `Exception` around `get_user()`, so a DNS failure became an authentication
+failure - which would send a user into a re-login loop against a service that is
+simply down. `httpx.TransportError` (ConnectError, timeouts) is now caught first and
+returns 503; everything else still returns 401.
+
+Verified: no token -> 401, token with Supabase unreachable -> 503, `/health` -> 200,
+zero tracebacks in the server log.
+
+**Blocked, not done:** the pgvector retrieval path and the history round-trip are still
+unexercised. `SUPABASE_URL` / `SUPABASE_ANON_KEY` were recovered from `frontend2/.env`
+(the anon key is public by design), but the project itself is gone -
+`imphibifflnydgybvofc.supabase.co` returns NXDOMAIN while `supabase.com` resolves
+normally, which means deleted rather than paused. `DATABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` are still empty and cannot be recovered from anywhere in
+the repo. Everything verified so far has run on local Chroma; `VECTOR_BACKEND=pgvector`
+remains untested and would first run in production.
+
+## pgvector and history verified on the new Supabase project
+
+Supersedes the "blocked" note above. New project `qsvlioanewxzuswzmvet`, Postgres 17.6,
+pgvector 0.8.2, pooler in `ap-northeast-1`, 153 ms round-trip from here.
+
+Found on arrival: one collection holding **0 chunks** - an earlier ingest into this
+project had created the collection and then failed, consistent with the NUL-byte
+batch failure now stripped in `parse.py`. So pgvector ingestion had never completed.
+
+**Pipeline on `VECTOR_BACKEND=pgvector`:** 6 papers, 333 chunks stored at 384 dims, 15
+retrieved, 9,024-char review, `verified: true`, 36/37 sentences evidence-linked.
+
+**History round-trip, 8/8:** real endpoints and real Postgres, with only bearer-token
+verification stubbed via `app.dependency_overrides` (no auth account was created for
+testing). Save -> list -> open -> JSON round-trip; user B's list excludes user A's run
+and B opening A's id returns 404; a forged token sent to the real Supabase returns
+401 `invalid JWT`. Test rows deleted afterwards. The one path still unexercised is a
+*valid* token being accepted, which needs a real sign-in through the frontend.
+
+**Where pgvector's time goes** - the same 333 chunks replayed on both backends with
+precomputed embeddings, so only the store is timed:
+
+| step | Chroma | pgvector |
+|---|---|---|
+| construct store #1 | 3.04s | 5.91s |
+| delete_collection | 0.02s | 0.76s |
+| construct store #2 | 0.09s | 7.22s |
+| insert 333 rows | 0.95s | 6.89s |
+| similarity_search k=15 | 0.13s | 4.19s |
+| **total** | **4.22s** | **24.98s** |
+
+13.1s of pgvector's 21s premium is constructing the store twice: `get_vectorstore()`
+hands `PGVector` a URL string, so every call builds a new engine and pays a fresh TLS
+connection to the pooler. Not fixed yet. Note the full run (188.8s) is not comparable
+with the earlier Chroma run (95.6s) - embedding these 333 chunks alone took 88-132s
+on this machine, and the two runs retrieved different papers.
+
+**Deploy region changed** from `asia-south1` to `asia-northeast1` in `DEPLOYMENT.md`, to
+sit in the same region as the database: a run makes dozens of backend-to-database
+round-trips but only one SSE stream to the browser.

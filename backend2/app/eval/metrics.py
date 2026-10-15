@@ -31,7 +31,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 from app.config import settings
-from app.graph.llm import get_llm
+from app.graph.llm import get_llm, message_text
 from app.ingestion.embed import get_embeddings
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -54,7 +54,7 @@ class EvaluationResult:
 
 
 def _judge():
-    return get_llm(temperature=_JUDGE_TEMPERATURE, model=settings.groq_model_fast)
+    return get_llm(temperature=_JUDGE_TEMPERATURE, fast=True)
 
 
 def _parse_json_list(text: str) -> list:
@@ -87,7 +87,7 @@ def _extract_claims(draft: str, max_claims: int = 20) -> list[str]:
             HumanMessage(content=draft[:12000]),
         ]
     )
-    claims = [str(c).strip() for c in _parse_json_list(resp.content) if str(c).strip()]
+    claims = [str(c).strip() for c in _parse_json_list(message_text(resp)) if str(c).strip()]
     return claims[:max_claims]
 
 
@@ -110,7 +110,7 @@ def _judge_claims_against_context(claims: list[str], context: str) -> list[bool]
             HumanMessage(content=f"SOURCE EXCERPTS:\n{context[:12000]}\n\nCLAIMS:\n{numbered}"),
         ]
     )
-    verdicts = _parse_json_list(resp.content)
+    verdicts = _parse_json_list(message_text(resp))
     out = [bool(v) for v in verdicts][: len(claims)]
     out += [False] * (len(claims) - len(out))  # unparsed verdicts count against the score
     return out
@@ -133,7 +133,7 @@ def _judge_chunk_relevance(query: str, chunks: list[dict]) -> list[bool]:
             HumanMessage(content=f"RESEARCH QUESTION: {query}\n\nEXCERPTS:\n{numbered}"),
         ]
     )
-    verdicts = _parse_json_list(resp.content)
+    verdicts = _parse_json_list(message_text(resp))
     out = [bool(v) for v in verdicts][: len(chunks)]
     out += [False] * (len(chunks) - len(out))
     return out
@@ -154,7 +154,7 @@ def _answer_relevance(query: str, draft: str) -> float:
             HumanMessage(content=draft[:8000]),
         ]
     )
-    questions = [str(q) for q in _parse_json_list(resp.content) if str(q).strip()]
+    questions = [str(q) for q in _parse_json_list(message_text(resp)) if str(q).strip()]
     if not questions:
         return 0.0
 

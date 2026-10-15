@@ -117,4 +117,8 @@ def parse_pdf_to_text(pdf_path: str) -> str:
             raw = pymupdf4llm.to_markdown(pdf_path)
     except Exception as exc:  # corrupt download, scanned image-only PDF, etc.
         return f"[parse-failed: {exc}]"
-    return strip_non_content(raw)
+    # PostgreSQL text columns reject NUL (0x00), and a PDF text layer can contain one
+    # where a glyph failed to map. Chroma stores it silently, so this only surfaced on the
+    # pgvector path - where a single NUL anywhere failed the entire ingest batch. Stripped
+    # here, at the source, so the local and production vector stores see identical text.
+    return strip_non_content(raw.replace("\x00", ""))

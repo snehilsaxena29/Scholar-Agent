@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.config import settings
-from app.graph.llm import get_llm
+from app.graph.llm import get_llm, message_text
 from app.graph.state import ResearchState
 
 SYSTEM_PROMPT = """You are "The Skeptic", an adversarial academic reviewer.
@@ -28,7 +27,7 @@ def skeptic_node(state: ResearchState) -> dict:
         return {"critique_log": [], "logs": ["Skeptic: no chunks to critique"]}
 
     context = "\n\n".join(f"[{c['paper_title']}]: {c['text']}" for c in chunks)
-    llm = get_llm(temperature=0.2, model=settings.groq_model_fast)
+    llm = get_llm(temperature=0.2, fast=True)
 
     response = llm.invoke(
         [
@@ -37,7 +36,7 @@ def skeptic_node(state: ResearchState) -> dict:
         ]
     )
 
-    critique_lines = [line.strip("- ").strip() for line in response.content.splitlines() if line.strip()]
+    critique_lines = [line.strip("- ").strip() for line in message_text(response).splitlines() if line.strip()]
 
     return {
         "critique_log": critique_lines,

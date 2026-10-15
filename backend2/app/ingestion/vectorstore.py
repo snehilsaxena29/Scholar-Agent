@@ -11,6 +11,7 @@ searches don't pollute each other's retrieval.
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -19,7 +20,12 @@ from langchain_core.vectorstores import VectorStore
 from app.config import settings
 from app.ingestion.embed import get_embeddings
 
-CHROMA_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "chroma"
+# Overridable because the container runs as a non-root user with only $HOME writable —
+# the repo-relative default is correct for local development but not inside an image.
+CHROMA_DIR = Path(
+    os.environ.get("CHROMA_DIR")
+    or Path(__file__).resolve().parent.parent.parent / "data" / "chroma"
+)
 
 
 def _slugify(text: str) -> str:

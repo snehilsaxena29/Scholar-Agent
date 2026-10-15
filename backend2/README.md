@@ -1,5 +1,10 @@
 # Scholar-Agent Backend (v2)
 
+> Deployed on Google Cloud Run. Secrets - `GOOGLE_API_KEY`, `DATABASE_URL`,
+> `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `FRONTEND_ORIGIN` - are set as Cloud Run
+> environment variables, never committed. See `DEPLOYMENT.md`.
+
+
 FastAPI + LangGraph implementation of the 4-agent Librarian / Skeptic / Synthesizer /
 Supervisor pipeline described in the project report.
 

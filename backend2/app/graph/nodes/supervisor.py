@@ -1,4 +1,4 @@
-"""Agent D: The Supervisor — hallucination guard (report 2.3.4, 3.4.4).
+"""Agent D: The Supervisor â€” hallucination guard (report 2.3.4, 3.4.4).
 
 Cross-references every claim in the draft against the retrieved source chunks. If a
 claim can't be traced to a source, it fails verification and sends correction notes
@@ -10,7 +10,7 @@ from __future__ import annotations
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.config import settings
-from app.graph.llm import get_llm
+from app.graph.llm import get_llm, message_text
 from app.graph.state import ResearchState
 
 SYSTEM_PROMPT = """You are "The Supervisor", a strict fact-checker for an academic literature review.
@@ -27,7 +27,7 @@ def supervisor_node(state: ResearchState) -> dict:
     chunks = state.get("retrieved_chunks", [])
     context = "\n\n".join(f"[{c['paper_title']}]: {c['text']}" for c in chunks)
 
-    llm = get_llm(temperature=0.2, model=settings.groq_model_fast)
+    llm = get_llm(temperature=0.2, fast=True)
     response = llm.invoke(
         [
             SystemMessage(content=SYSTEM_PROMPT),
@@ -35,7 +35,21 @@ def supervisor_node(state: ResearchState) -> dict:
         ]
     )
 
-    content = response.content
+    content = message_text(response).strip()
+    if not content:
+        # The model spent its entire budget thinking and returned nothing. Falling
+        # through would mark the draft unverified with zero notes, which is
+        # indistinguishable from a genuine rejection and silently burns a retry - so
+        # report the real reason instead of implying the draft was checked and failed.
+        return {
+            "verified": False,
+            "correction_notes": [
+                "The verification step returned no output (the model exhausted its "
+                "response budget). This draft has not actually been checked."
+            ],
+            "logs": ["Supervisor: no response - draft could not be verified"],
+        }
+
     verified = "VERIFIED: yes" in content or "verified: yes" in content.lower()
     notes = []
     if not verified:
