@@ -27,23 +27,23 @@ function SentenceSpan({ text, item, isOpen, onToggle }) {
         tabIndex={0}
         onClick={onToggle}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onToggle())}
-        title={grounded ? `Similarity ${item.score} — click to see the source` : "No clear source passage"}
-        className={`cursor-pointer rounded-sm transition ${
+        title={grounded ? `Similarity ${item.score} — click to see source passage` : "No clear source passage found"}
+        className={`cursor-pointer rounded transition ${
           grounded
-            ? `decoration-dotted underline-offset-4 underline decoration-slate-400 hover:bg-slate-100 ${
-                isOpen ? "bg-slate-100" : ""
+            ? `decoration-dotted underline-offset-4 underline decoration-venus hover:bg-haunted/80 hover:text-white ${
+                isOpen ? "bg-haunted text-white font-medium" : ""
               }`
-            : "bg-amber-100/70 hover:bg-amber-100"
+            : "bg-amber-500/20 text-amber-200 px-1 hover:bg-amber-500/30"
         }`}
       >
         {text}
       </span>
       {isOpen && grounded && (
-        <span className="my-2 block rounded-md border-l-2 border-slate-400 bg-slate-50 px-3 py-2 not-italic">
-          <span className="block text-[11px] font-medium text-slate-600">
-            {item.source.paper_title} · similarity {item.score}
+        <span className="my-3 block rounded-xl border-l-2 border-venus bg-haunted-dark/95 px-4 py-3 not-italic shadow-xl">
+          <span className="block text-xs font-semibold text-venus-light">
+            📄 {item.source.paper_title} · <span className="font-mono text-[11px] text-tart/70">similarity {item.score}</span>
           </span>
-          <span className="mt-1 block text-sm leading-relaxed text-slate-700">
+          <span className="mt-1.5 block text-xs leading-relaxed text-tart/90 italic">
             “{item.source.snippet}”
           </span>
         </span>
@@ -63,7 +63,7 @@ export default function AnnotatedReport({ draft, evidence = [] }) {
 
   /** Wrap any sentence we have evidence for; leave everything else untouched. */
   function annotate(node, keyPrefix) {
-    if (typeof node !== "string") return node; // bold/links/etc. render normally
+    if (typeof node !== "string") return node;
     const pieces = node.split(SENTENCE_SPLIT);
     return pieces.map((piece, i) => {
       const item = bySentence.get(normalize(piece));
@@ -87,7 +87,7 @@ export default function AnnotatedReport({ draft, evidence = [] }) {
     };
 
   return (
-    <article className="prose prose-slate max-w-none rounded-lg border border-slate-200 bg-white p-6">
+    <article className="prose prose-invert max-w-none rounded-2xl border border-haunted-light bg-haunted-surface/90 p-8 shadow-xl text-tart">
       <ReactMarkdown components={{ p: wrap("p"), li: wrap("li") }}>{draft}</ReactMarkdown>
     </article>
   );

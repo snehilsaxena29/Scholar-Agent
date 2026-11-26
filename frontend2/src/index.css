@@ -3,7 +3,9 @@
 @tailwind utilities;
 
 body {
-  @apply bg-slate-50 text-slate-900;
+  @apply bg-tristesse text-tart antialiased selection:bg-brandywine selection:text-white;
+  background-color: #07071D;
+  color: #D1BDC5;
 }
 
 /* ---------------------------------------------------------------------------

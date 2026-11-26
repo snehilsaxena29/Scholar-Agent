@@ -1,17 +1,16 @@
 /**
  * Live view of the agent pipeline.
  *
- * A node only emits its log line once it has *finished*, and the Librarian takes ~2
- * minutes (PDF parsing + CPU embedding). Rendering only completed steps would leave the
- * user staring at nothing for that whole time, so the currently-running agent is shown
- * explicitly as an in-progress row.
+ * A node only emits its log line once it has finished, and the Librarian takes
+ * time for PDF parsing + CPU embedding. Rendering only completed steps would leave the
+ * user staring at nothing, so the currently-running agent is shown explicitly as an in-progress row.
  */
 
 const AGENT_META = {
-  librarian: { label: "Librarian", doing: "Searching papers, parsing and indexing…" },
-  skeptic: { label: "Skeptic", doing: "Reading for limitations and gaps…" },
-  synthesizer: { label: "Synthesizer", doing: "Drafting the literature review…" },
-  supervisor: { label: "Supervisor", doing: "Checking every claim against sources…" },
+  librarian: { label: "Librarian", doing: "Searching arXiv, parsing PDFs and indexing embeddings…" },
+  skeptic: { label: "Skeptic", doing: "Reading for methodology limitations and gaps…" },
+  synthesizer: { label: "Synthesizer", doing: "Drafting structured thematic review with citations…" },
+  supervisor: { label: "Supervisor", doing: "Cross-referencing claims against source chunks…" },
 };
 
 const ORDER = ["librarian", "skeptic", "synthesizer", "supervisor"];
@@ -29,13 +28,13 @@ function nextNode(lastNode) {
 function Dot({ state }) {
   if (state === "done")
     return (
-      <span className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-600 text-[10px] font-bold text-white">
+      <span className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-white shadow-sm shadow-emerald-500/30">
         ✓
       </span>
     );
   return (
     <span className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center">
-      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-blue-500" />
+      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emotional shadow-sm shadow-emotional/50" />
     </span>
   );
 }
@@ -47,15 +46,15 @@ export default function AgentTrace({ steps, running }) {
   const pending = running ? nextNode(lastNode) : null;
 
   return (
-    <ol className="space-y-3">
+    <ol className="space-y-4">
       {steps.map((step, i) => {
         const meta = AGENT_META[step.node] || { label: step.node };
         return (
           <li key={i} className="flex gap-3">
             <Dot state="done" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-800">{meta.label}</p>
-              <ul className="mt-0.5 space-y-0.5 text-sm text-slate-600">
+              <p className="text-sm font-semibold text-white">{meta.label}</p>
+              <ul className="mt-1 space-y-0.5 text-xs text-tart/85">
                 {step.logs.map((line, j) => (
                   <li key={j}>{line.replace(/^[A-Za-z]+:\s*/, "")}</li>
                 ))}
@@ -69,12 +68,12 @@ export default function AgentTrace({ steps, running }) {
         <li className="flex gap-3">
           <Dot state="active" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-800">
+            <p className="text-sm font-semibold text-emotional">
               {AGENT_META[pending]?.label ?? pending}
             </p>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <p className="mt-0.5 text-xs text-tart/65">
               {lastNode === "supervisor"
-                ? "Revising, or finishing up…"
+                ? "Revising unsupported claims, or finalizing output…"
                 : AGENT_META[pending]?.doing}
             </p>
           </div>

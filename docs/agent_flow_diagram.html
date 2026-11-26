@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scholar-Agent Architecture & Agent Flow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #111827;
+      --card-border: #1f293d;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #6366f1;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --cyan: #06b6d4;
+      --rose: #f43f5e;
+      --purple: #a855f7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      width: 100%;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      color: #a5b4fc;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 16px;
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    /* Diagram Grid */
+    .flow-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      position: relative;
+    }
+
+    .node {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 24px 28px;
+      position: relative;
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+      transition: all 0.2s ease;
+    }
+
+    .node:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.7);
+    }
+
+    .node-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .node-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .node-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .node-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .node-body {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 24px;
+    }
+
+    .node-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .pill-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .pill {
+      font-size: 11px;
+      padding: 3px 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      color: #cbd5e1;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .node-output {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .output-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+
+    .output-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #38bdf8;
+      line-height: 1.5;
+    }
+
+    /* Arrows */
+    .arrow-down {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+      color: #475569;
+      font-size: 20px;
+      gap: 8px;
+    }
+
+    .arrow-label {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #64748b;
+      background: #0f172a;
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid #1e293b;
+    }
+
+    /* Themes per Node */
+    .node-librarian { border-left: 4px solid var(--emerald); }
+    .node-librarian .icon-box { background: rgba(16, 185, 129, 0.15); color: var(--emerald); }
+    .node-librarian .node-tag { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+
+    .node-skeptic { border-left: 4px solid var(--amber); }
+    .node-skeptic .icon-box { background: rgba(245, 158, 11, 0.15); color: var(--amber); }
+    .node-skeptic .node-tag { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+
+    .node-synthesizer { border-left: 4px solid var(--cyan); }
+    .node-synthesizer .icon-box { background: rgba(6, 182, 212, 0.15); color: var(--cyan); }
+    .node-synthesizer .node-tag { background: rgba(6, 182, 212, 0.15); color: #67e8f9; }
+
+    .node-supervisor { border-left: 4px solid var(--rose); }
+    .node-supervisor .icon-box { background: rgba(244, 63, 94, 0.15); color: var(--rose); }
+    .node-supervisor .node-tag { background: rgba(244, 63, 94, 0.15); color: #fda4af; }
+
+    .node-evidence { border-left: 4px solid var(--purple); }
+    .node-evidence .icon-box { background: rgba(168, 85, 247, 0.15); color: var(--purple); }
+    .node-evidence .node-tag { background: rgba(168, 85, 247, 0.15); color: #d8b4fe; }
+
+    /* Retry Banner */
+    .retry-box {
+      margin: 10px 0;
+      background: rgba(244, 63, 94, 0.08);
+      border: 1px dashed rgba(244, 63, 94, 0.4);
+      border-radius: 12px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fda4af;
+      font-size: 13px;
+    }
+
+    .retry-box code {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(0,0,0,0.4);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #fff;
+    }
+
+    /* Output Card */
+    .final-output {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(16, 185, 129, 0.1) 100%);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      border-radius: 16px;
+      padding: 24px 28px;
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .output-info h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .output-info p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .features-grid {
+      display: flex;
+      gap: 16px;
+    }
+
+    .feat-badge {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .feat-badge strong {
+      display: block;
+      color: #38bdf8;
+      font-size: 13px;
+    }
+
+    /* Print / Export button */
+    .toolbar {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      gap: 10px;
+      z-index: 100;
+    }
+
+    .btn {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #334155;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background: #334155;
+      transform: translateY(-1px);
+    }
+
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .toolbar { display: none; }
+      .node { border: 1px solid #ccc; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <button class="btn" onclick="window.print()">🖨️ Export PDF / Print</button>
+  </div>
+
+  <div class="container">
+    <div class="header">
+      <div class="badge">LangGraph Cyclic Orchestration</div>
+      <h1>Scholar-Agent Multi-Agent Workflow</h1>
+      <p class="subtitle">Complete request flow: from query ingestion to adversarial critique, iterative revision, and sentence-level evidence linking.</p>
+    </div>
+
+    <div class="flow-wrapper">
+
+      <!-- INPUT -->
+      <div style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 12px; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <strong style="color: #a5b4fc; font-size: 14px;">START: User Request</strong>
+          <div style="color: #94a3b8; font-size: 13px; margin-top: 2px;">Input: <code>query</code> (Research topic), <code>max_results</code> (Paper candidate limit)</div>
+        </div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 4px 10px; border-radius: 6px;">
+          FastAPI /api/research/stream
+        </div>
+      </div>
+
+      <div class="arrow-down">
+        <span>↓</span>
+        <span class="arrow-label">Initial State Created</span>
+      </div>
+
+      <!-- NODE 1: LIBRARIAN -->
+      <div class="node node-librarian">
+        <div class="node-header">
+          <div class="node-title-group">
+            <div class="icon-box">📚</div>
+            <div>
+              <div class="node-title">Agent A: The Librarian</div>
+              <div style="font-size: 12px; color: #6ee7b7;">Gatekeeper & Retriever</div>
+            </div>
+          </div>
+          <span class="node-tag">No LLM (Deterministic Python)</span>
+        </div>
+        <div class="node-body">
+          <div class="node-desc">
+            Searches <strong>arXiv</strong> for candidates, enriches with citation metrics from <strong>Semantic Scholar</strong>, downloads PDFs, performs layout analysis to strip references & headers, chunks text (1000/200), computes local <code>bge-small</code> embeddings, and runs cosine similarity search.
+            <div class="pill-list">
+              <span class="pill">arXiv API</span>
+              <span class="pill">Semantic Scholar Batch</span>
+              <span class="pill">strip_non_content()</span>
+              <span class="pill">bge-small-en-v1.5</span>
+              <span class="pill">Chroma / pgvector</span>
+            </div>
+          </div>
+          <div class="node-output">
+            <div class="output-label">Writes to State</div>
+            <div class="output-value">
+              • papers: list[PaperMetadata]<br>
+              • retrieved_chunks: Top-15 excerpts
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down">
+        <span>↓</span>
+        <span class="arrow-label">Passes 15 Source Chunks</span>
+      </div>
+
+      <!-- NODE 2: SKEPTIC -->
+      <div class="node node-skeptic">
+        <div class="node-header">
+          <div class="node-title-group">
+            <div class="icon-box">🧐</div>
+            <div>
+              <div class="node-title">Agent B: The Skeptic</div>
+              <div style="font-size: 12px; color: #fcd34d;">Adversarial Academic Reviewer</div>
+            </div>
+          </div>
+          <span class="node-tag">Gemini 3.5 Flash-Lite (temp=0.2)</span>
+        </div>
+        <div class="node-body">
+          <div class="node-desc">
+            Actively hunts exclusively for <strong>limitations, threats to validity, methodological weaknesses</strong>, small sample sizes, and inconclusive findings in the excerpts. Prevents the review from becoming an uncritical promotional summary.
+            <div class="pill-list">
+              <span class="pill">Adversarial Extraction</span>
+              <span class="pill">Zero Summary of Results</span>
+              <span class="pill">Fast LLM Tier</span>
+            </div>
+          </div>
+          <div class="node-output">
+            <div class="output-label">Writes to State</div>
+            <div class="output-value">
+              • critique_log: list[str]<br>
+              (Bulleted critique notes)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down">
+        <span>↓</span>
+        <span class="arrow-label">Passes Excerpts + Critique Log</span>
+      </div>
+
+      <!-- NODE 3: SYNTHESIZER -->
+      <div class="node node-synthesizer">
+        <div class="node-header">
+          <div class="node-title-group">
+            <div class="icon-box">✍️</div>
+            <div>
+              <div class="node-title">Agent C: The Synthesizer</div>
+              <div style="font-size: 12px; color: #67e8f9;">Lead Author</div>
+            </div>
+          </div>
+          <span class="node-tag">Gemini 3.5 Flash (temp=0.7)</span>
+        </div>
+        <div class="node-body">
+          <div class="node-desc">
+            Drafts a comprehensive, <strong>thematically structured</strong> literature review. Inlines citations as <code>(Paper Title)</code>. Weaves the Skeptic's critique notes into the narrative. On retries, integrates Supervisor fact-checking notes to ground unverified claims.
+            <div class="pill-list">
+              <span class="pill">Thematic Synthesis</span>
+              <span class="pill">Inline Citation Format</span>
+              <span class="pill">Thinking Budget (1024)</span>
+            </div>
+          </div>
+          <div class="node-output">
+            <div class="output-label">Writes to State</div>
+            <div class="output-value">
+              • draft: str (Markdown)<br>
+              • iteration: int (+1)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down">
+        <span>↓</span>
+        <span class="arrow-label">Draft Sent for Hallucination Audit</span>
+      </div>
+
+      <!-- NODE 4: SUPERVISOR -->
+      <div class="node node-supervisor">
+        <div class="node-header">
+          <div class="node-title-group">
+            <div class="icon-box">🛡️</div>
+            <div>
+              <div class="node-title">Agent D: The Supervisor</div>
+              <div style="font-size: 12px; color: #fda4af;">Fact-Checker & Hallucination Guard</div>
+            </div>
+          </div>
+          <span class="node-tag">Gemini 3.5 Flash-Lite (temp=0.2)</span>
+        </div>
+        <div class="node-body">
+          <div class="node-desc">
+            Cross-references every single factual claim in the Synthesizer's draft against the Librarian's retrieved chunks. Determines whether all statements are directly traceable to the source excerpts.
+            <div class="pill-list">
+              <span class="pill">Deterministic Verification</span>
+              <span class="pill">Format: VERIFIED: yes|no</span>
+              <span class="pill">Correction Notes</span>
+            </div>
+          </div>
+          <div class="node-output">
+            <div class="output-label">Writes to State</div>
+            <div class="output-value">
+              • verified: bool (True/False)<br>
+              • correction_notes: list[str]
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RETRY LOOP BANNER -->
+      <div class="retry-box">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 20px;">🔁</span>
+          <div>
+            <strong>Cyclic Feedback Loop (Conditional Edge):</strong>
+            <span>If <code>verified == False</code> and <code>iteration &lt; 2</code>, routes BACK to <strong>Synthesizer</strong> with correction notes.</span>
+          </div>
+        </div>
+        <span style="font-weight: 700; font-family: 'JetBrains Mono', monospace; font-size: 12px;">MAX_RETRIES: 2</span>
+      </div>
+
+      <div class="arrow-down">
+        <span>↓</span>
+        <span class="arrow-label">Verified: Yes (or Retries Exhausted)</span>
+      </div>
+
+      <!-- NODE 5: EVIDENCE LINKER -->
+      <div class="node node-evidence">
+        <div class="node-header">
+          <div class="node-title-group">
+            <div class="icon-box">🔗</div>
+            <div>
+              <div class="node-title">Evidence Linker</div>
+              <div style="font-size: 12px; color: #d8b4fe;">Explainable RAG & Attribution</div>
+            </div>
+          </div>
+          <span class="node-tag">Deterministic (No LLM)</span>
+        </div>
+        <div class="node-body">
+          <div class="node-desc">
+            Splits the settled draft into individual sentences and maps each sentence back to the exact source chunk and paper ID supporting it using lexical/substring alignment.
+            <div class="pill-list">
+              <span class="pill">Sentence Segmentation</span>
+              <span class="pill">Source Grounding</span>
+              <span class="pill">Explainable Citations</span>
+            </div>
+          </div>
+          <div class="node-output">
+            <div class="output-label">Writes to State</div>
+            <div class="output-value">
+              • evidence: list[SentenceMatch]<br>
+              (Sentence → Source Chunks)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINAL OUTPUT -->
+      <div class="final-output">
+        <div class="output-info">
+          <h3>🎯 Output Delivered to Frontend</h3>
+          <p>Streamed agent-by-agent via Server-Sent Events (SSE) and rendered interactively.</p>
+        </div>
+        <div class="features-grid">
+          <div class="feat-badge">
+            <strong>Thematic Review</strong>
+            Balanced with Critiques
+          </div>
+          <div class="feat-badge">
+            <strong>Audit Status</strong>
+            Verified Badge + Logs
+          </div>
+          <div class="feat-badge">
+            <strong>Interactive Inspector</strong>
+            Click sentence ➔ view source passage
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</body>
+</html>

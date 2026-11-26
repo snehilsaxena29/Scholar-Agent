@@ -1,4 +1,5 @@
 import { downloadBibtex, downloadMarkdown, printReport } from "../lib/exportReport";
+import { Download, FileDown, BookMarked, Printer } from "lucide-react";
 
 /**
  * Export controls. Hidden when printing (see the `@media print` rules in index.css) so
@@ -8,15 +9,20 @@ export default function ExportBar({ result }) {
   if (!result?.draft) return null;
 
   const btn =
-    "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50";
+    "flex items-center gap-1.5 rounded-xl border border-haunted-light bg-haunted px-3.5 py-1.5 text-xs font-semibold text-tart transition hover:border-venus/50 hover:bg-haunted-light hover:text-white disabled:opacity-40";
 
   return (
-    <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <button onClick={() => printReport(result.query)} className={`${btn} font-medium`}>
-        Download PDF
+    <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+      <button
+        onClick={() => printReport(result.query)}
+        className="flex items-center gap-1.5 rounded-xl bg-emotional px-4 py-1.5 text-xs font-semibold text-white shadow-md shadow-emotional/25 transition hover:bg-emotional-light"
+      >
+        <Printer className="h-3.5 w-3.5" />
+        <span>Download PDF</span>
       </button>
       <button onClick={() => downloadMarkdown(result)} className={btn}>
-        Markdown
+        <FileDown className="h-3.5 w-3.5" />
+        <span>Markdown</span>
       </button>
       <button
         onClick={() => downloadBibtex(result)}
@@ -24,10 +30,11 @@ export default function ExportBar({ result }) {
         disabled={!result.papers?.length}
         title="BibTeX entries for the cited papers"
       >
-        BibTeX
+        <BookMarked className="h-3.5 w-3.5" />
+        <span>BibTeX ({result.papers?.length || 0})</span>
       </button>
-      <span className="text-xs text-slate-500">
-        PDF opens your browser’s print dialog — choose “Save as PDF”.
+      <span className="text-[11px] text-tart/60">
+        Choose “Save as PDF” in print dialog.
       </span>
     </div>
   );

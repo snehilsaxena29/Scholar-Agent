@@ -1,6 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import AnnotatedReport from "./AnnotatedReport.jsx";
 import EvidenceView from "./EvidenceView.jsx";
+import { CheckCircle2, AlertTriangle, BookOpen, MessageSquare } from "lucide-react";
 
 /**
  * The verification badge is the product's core claim, so an unverified result has to
@@ -19,9 +20,8 @@ export default function ReportView({
   if (!draft) return null;
 
   return (
-    <div className="space-y-4">
-      {/* Title block for the exported PDF only — on screen the query is already in the
-          search box above, so repeating it would be noise. */}
+    <div className="space-y-5">
+      {/* Title block for exported PDF only */}
       <header className="print-only mb-6">
         <h1 className="text-xl font-bold">Literature Review: {query}</h1>
         <p className="mt-1 text-sm text-slate-600">
@@ -31,52 +31,69 @@ export default function ReportView({
             : "Not fully verified — some claims could not be grounded in the sources."}
         </p>
       </header>
+
+      {/* Verification Status Banner */}
       {verified ? (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 print:hidden">
-          <p className="text-sm font-semibold text-green-900">✓ Verified against sources</p>
-          <p className="mt-0.5 text-sm text-green-800">
-            Every claim in this review was cross-checked against the retrieved source text.
-          </p>
+        <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-950/30 p-4 shadow-lg backdrop-blur-md print:hidden">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+          <div>
+            <p className="text-sm font-bold text-emerald-200">✓ Verified against sources</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-emerald-300/80">
+              Every factual claim in this synthesis was cross-checked against retrieved arXiv source
+              text by the Supervisor agent.
+            </p>
+          </div>
         </div>
       ) : (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 print:hidden">
-          <p className="text-sm font-semibold text-amber-900">⚠ Not fully verified</p>
-          <p className="mt-0.5 text-sm text-amber-800">
-            The Supervisor could not ground every claim in the retrieved sources, and the
-            revision limit was reached. Treat the points below with caution.
-          </p>
-          {correctionNotes.length > 0 && (
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900">
-              {correctionNotes.map((note, i) => (
-                <li key={i}>{note}</li>
-              ))}
-            </ul>
-          )}
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-950/30 p-4 shadow-lg backdrop-blur-md print:hidden">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+          <div className="text-sm">
+            <p className="font-bold text-amber-200">⚠ Not fully verified</p>
+            <p className="mt-0.5 text-xs text-amber-300/80">
+              The Supervisor could not ground every claim in the retrieved sources, and the
+              revision limit was reached. Treat the highlighted claims below with caution.
+            </p>
+            {correctionNotes.length > 0 && (
+              <ul className="mt-2.5 list-disc space-y-1 pl-5 text-xs text-amber-200/90">
+                {correctionNotes.map((note, i) => (
+                  <li key={i}>{note}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 
+      {/* Synthesis Article */}
       {evidence.length > 0 ? (
         <>
           <AnnotatedReport draft={draft} evidence={evidence} />
-          <p className="text-xs text-slate-500 print:hidden">
-            Underlined sentences are linked to a source passage — click one to see it.
-            Highlighted sentences had no closely matching passage.
+          <p className="text-xs text-tart/60 print:hidden">
+            💡 <span className="underline decoration-venus/80 decoration-dotted">Underlined sentences</span> are mapped to a source passage — click to expand. Highlighted sentences had no closely matching passage.
           </p>
         </>
       ) : (
-        <article className="prose prose-slate max-w-none rounded-lg border border-slate-200 bg-white p-6">
+        <article className="prose prose-invert max-w-none rounded-2xl border border-haunted-light bg-haunted-surface/90 p-8 shadow-xl">
           <ReactMarkdown>{draft}</ReactMarkdown>
         </article>
       )}
 
+      {/* Evidence Trail View */}
       <EvidenceView evidence={evidence} />
 
+      {/* Skeptic's Critique Notes */}
       {critiqueLog.length > 0 && (
-        <details className="rounded-lg border border-slate-200 bg-white p-4">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-700">
-            Skeptic's critique notes ({critiqueLog.length})
+        <details className="group rounded-2xl border border-haunted-light bg-haunted/70 p-5 shadow-lg">
+          <summary className="flex cursor-pointer items-center justify-between text-sm font-bold text-white transition hover:text-emotional">
+            <span className="flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-emotional" />
+              <span>Skeptic's Adversarial Critique Notes ({critiqueLog.length})</span>
+            </span>
+            <span className="text-xs font-mono text-tart/60 group-open:rotate-180 transition-transform">
+              ▼
+            </span>
           </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+          <ul className="mt-4 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-tart/90">
             {critiqueLog.map((note, i) => (
               <li key={i}>{note}</li>
             ))}
@@ -84,25 +101,27 @@ export default function ReportView({
         </details>
       )}
 
+      {/* Source Papers List */}
       {papers?.length > 0 && (
-        <div className="print-sources rounded-lg border border-slate-200 bg-white p-4">
-          <h3 className="mb-2 text-sm font-semibold text-slate-700">
-            Sources ({papers.length})
+        <div className="print-sources rounded-2xl border border-haunted-light bg-haunted/70 p-5 shadow-lg">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
+            <BookOpen className="h-4 w-4 text-venus" />
+            <span>Retrieved Sources ({papers.length})</span>
           </h3>
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-2 text-xs">
             {papers.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} className="flex flex-wrap items-baseline gap-2">
                 <a
                   href={p.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-blue-600 hover:underline"
+                  className="font-medium text-venus-light transition hover:text-white hover:underline"
                 >
                   {p.title}
                 </a>
                 {p.citation_count != null && (
-                  <span className="ml-2 text-xs text-slate-500">
-                    ({p.citation_count} citations)
+                  <span className="rounded-full bg-haunted-light/60 px-2 py-0.5 text-[11px] text-tart/70">
+                    {p.citation_count} citations
                   </span>
                 )}
               </li>
